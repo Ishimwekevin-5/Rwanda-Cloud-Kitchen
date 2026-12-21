@@ -1,0 +1,6 @@
+{
+  "name": "Rwanda Cloud Kitchens",
+  "description": "Workplace food ordering, restaurant batch clustering, payment verification, triage, and pre-shift delivery operating system for CCI Rwanda.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
