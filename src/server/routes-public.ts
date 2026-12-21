@@ -65,9 +65,8 @@ const submitPaymentSchema = z.object({
   payerPhone: z.string().trim().min(8).max(24),
 });
 
-publicRouter.get('/catalog', async (req: AuthRequest, res) => {
+publicRouter.get('/catalog', async (_req: AuthRequest, res) => {
   try {
-    const showDemo = canSeeDemoData(req.appUser);
     const today = getTodayKigali();
     const [rawLocations, rawShifts, rawRestaurants, rawProducts, availabilityRows, settingsRows] =
       await Promise.all([
@@ -108,14 +107,10 @@ publicRouter.get('/catalog', async (req: AuthRequest, res) => {
         db.select().from(systemSettings),
       ]);
 
-    const activeLocations = rawLocations.filter((l) => showDemo || !l.isDemo);
-    const activeShifts = rawShifts.filter((s) => showDemo || !s.isDemo);
-    const activeRestaurants = rawRestaurants
-      .filter((r) => showDemo || !r.isDemo)
-      .map(({ isDemo: _isDemo, ...rest }) => rest);
-    const activeProducts = rawProducts
-      .filter((p) => showDemo || !p.isDemo)
-      .map(({ isDemo: _isDemo, ...prod }) => prod);
+    const activeLocations = rawLocations;
+    const activeShifts = rawShifts;
+    const activeRestaurants = rawRestaurants.map(({ isDemo: _isDemo, ...rest }) => rest);
+    const activeProducts = rawProducts.map(({ isDemo: _isDemo, ...prod }) => prod);
 
     const availMap = new Map(availabilityRows.map((a) => [a.productId, a]));
     const restMap = new Map(activeRestaurants.map((r) => [r.id, r]));
@@ -179,7 +174,6 @@ publicRouter.post('/orders', async (req: AuthRequest, res) => {
   }
 
   try {
-    const showDemo = canSeeDemoData(req.appUser);
     const today = getTodayKigali();
     const {
       employeeName,
@@ -201,14 +195,13 @@ publicRouter.post('/orders', async (req: AuthRequest, res) => {
         : db.select().from(shifts).where(eq(shifts.isActive, true)).orderBy(asc(shifts.sortOrder)).limit(1),
     ]);
 
-    if (locRows.length === 0 || (!showDemo && locRows[0].isDemo)) {
+    if (locRows.length === 0) {
       res.status(400).json({ error: 'Selected CCI location is unavailable.' });
       return;
     }
 
     const loc = locRows[0];
-    const matchedShift =
-      shiftRows.length > 0 && (showDemo || !shiftRows[0].isDemo) ? shiftRows[0] : null;
+    const matchedShift = shiftRows.length > 0 ? shiftRows[0] : null;
     if (shiftId && !matchedShift) {
       res.status(400).json({ error: 'Selected shift is unavailable.' });
       return;
@@ -222,10 +215,7 @@ publicRouter.post('/orders', async (req: AuthRequest, res) => {
       .from(products)
       .where(and(inArray(products.id, productIds), eq(products.isActive, true)));
 
-    if (
-      dbProducts.length !== productIds.length ||
-      (!showDemo && dbProducts.some((p) => p.isDemo))
-    ) {
+    if (dbProducts.length !== productIds.length) {
       res.status(400).json({ error: 'One or more selected menu items are no longer active.' });
       return;
     }
@@ -261,7 +251,7 @@ publicRouter.post('/orders', async (req: AuthRequest, res) => {
       .select()
       .from(restaurants)
       .where(and(inArray(restaurants.id, restIds), eq(restaurants.isActive, true)));
-    if (activeRests.length !== restIds.length || (!showDemo && activeRests.some((r) => r.isDemo))) {
+    if (activeRests.length !== restIds.length) {
       res.status(400).json({ error: 'One of the partner restaurants is currently closed.' });
       return;
     }

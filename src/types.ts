@@ -4,6 +4,7 @@ export interface AppUser {
   email: string;
   fullName: string;
   isOwner: boolean;
+  canAccessStaffPortals?: boolean;
   roles: string[];
   assignedLocationIds: string[];
   assignedRestaurantIds: string[];

@@ -610,7 +610,11 @@ adminRouter.patch('/admin/users-roles/:id', requireSuperAdmin, async (req: AuthR
     }
     const [updated] = await db
       .update(userRoles)
-      .set({ ...parsed.data, updatedAt: new Date() })
+      .set({
+        ...parsed.data,
+        assignedByEmail: req.appUser?.email ?? '',
+        updatedAt: new Date(),
+      })
       .where(eq(userRoles.id, id))
       .returning();
 

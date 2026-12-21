@@ -356,24 +356,46 @@ export function EmployeePortal({ mode, user, onSwitchMode }: EmployeePortalProps
       ) : (
         <div className="divide-y divide-[#ECEFEA] border-y border-[#ECEFEA]">
           {cartLines.map(({ product, qty, lineTotal }) => (
-            <div key={product.id} className="py-3 flex items-center justify-between gap-3">
-              <div className="min-w-0">
+            <div key={product.id} className="py-3 flex items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">
                 <div className="text-sm font-medium text-[#141715] truncate">{product.name}</div>
                 <div className="text-xs text-[#6A736E] font-mono tabular-nums">
-                  {qty} × {formatRwf(product.priceRwf)}
+                  {formatRwf(product.priceRwf)} each
                 </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="text-sm font-semibold font-mono tabular-nums text-[#141715]">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-0.5 bg-[#EFF5F2] rounded-lg p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => adjustQty(product.id, -1, product.remainingQty ?? product.maxDailyQty)}
+                    className="min-h-[30px] min-w-[30px] inline-flex items-center justify-center rounded-md bg-white text-[#141715] border border-[#DCE1DC] hover:bg-[#F3F5F2] cursor-pointer"
+                    aria-label={`Decrease ${product.name}`}
+                  >
+                    <Minus className="w-3 h-3" />
+                  </button>
+                  <span className="w-6 text-center text-xs font-mono font-semibold tabular-nums text-[#0F4C3A]">
+                    {qty}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={qty >= (product.remainingQty ?? product.maxDailyQty)}
+                    onClick={() => adjustQty(product.id, 1, product.remainingQty ?? product.maxDailyQty)}
+                    className="min-h-[30px] min-w-[30px] inline-flex items-center justify-center rounded-md bg-[#0F4C3A] text-white hover:bg-[#0A372A] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                    aria-label={`Increase ${product.name}`}
+                  >
+                    <Plus className="w-3 h-3" />
+                  </button>
+                </div>
+                <span className="text-xs sm:text-sm font-semibold font-mono tabular-nums text-[#141715] min-w-[68px] text-right">
                   {formatRwf(lineTotal)}
                 </span>
                 <button
                   type="button"
-                  onClick={() => adjustQty(product.id, -qty, product.maxDailyQty)}
-                  className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#6A736E] hover:bg-[#F3F5F2] hover:text-[#B91C1C] cursor-pointer"
+                  onClick={() => adjustQty(product.id, -qty, product.remainingQty ?? product.maxDailyQty)}
+                  className="min-h-[32px] min-w-[32px] inline-flex items-center justify-center rounded-lg text-[#6A736E] hover:bg-[#F3F5F2] hover:text-[#B91C1C] cursor-pointer"
                   aria-label={`Remove ${product.name}`}
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
@@ -1098,38 +1120,32 @@ export function EmployeePortal({ mode, user, onSwitchMode }: EmployeePortalProps
                         </div>
 
                         {product.isAvailable ? (
-                          qty > 0 ? (
-                            <div className="flex items-center gap-1 bg-[#EFF5F2] rounded-lg p-1">
-                              <button
-                                type="button"
-                                onClick={() => adjustQty(product.id, -1, product.remainingQty)}
-                                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-md bg-white text-[#141715] border border-[#DCE1DC] cursor-pointer"
-                                aria-label={`Decrease ${product.name}`}
-                              >
-                                <Minus className="w-3.5 h-3.5" />
-                              </button>
-                              <span className="w-7 text-center text-sm font-mono font-semibold tabular-nums text-[#0F4C3A]">
-                                {qty}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => adjustQty(product.id, 1, product.remainingQty)}
-                                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-md bg-[#0F4C3A] text-white cursor-pointer"
-                                aria-label={`Increase ${product.name}`}
-                              >
-                                <Plus className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          ) : (
+                          <div className="flex items-center gap-1 bg-[#EFF5F2] rounded-lg p-1 border border-[#DCE6DF]">
                             <button
                               type="button"
-                              onClick={() => adjustQty(product.id, 1, product.remainingQty)}
-                              className="min-h-[40px] px-4 py-1.5 rounded-lg bg-[#0F4C3A] text-white text-xs font-semibold hover:bg-[#0A372A] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                              disabled={qty === 0}
+                              onClick={() => adjustQty(product.id, -1, product.remainingQty)}
+                              className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-md bg-white text-[#141715] border border-[#DCE1DC] hover:bg-[#F3F5F2] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                              aria-label={`Decrease quantity for ${product.name}`}
                             >
-                              <Plus className="w-3.5 h-3.5" />
-                              Add
+                              <Minus className="w-4 h-4" />
                             </button>
-                          )
+                            <span
+                              className="w-8 text-center text-sm font-mono font-bold tabular-nums text-[#0F4C3A]"
+                              aria-live="polite"
+                            >
+                              {qty}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={qty >= product.remainingQty}
+                              onClick={() => adjustQty(product.id, 1, product.remainingQty)}
+                              className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-md bg-[#0F4C3A] text-white hover:bg-[#0A372A] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                              aria-label={`Increase quantity for ${product.name}`}
+                            >
+                              <Plus className="w-4 h-4" />
+                            </button>
+                          </div>
                         ) : (
                           <button
                             type="button"

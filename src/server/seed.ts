@@ -99,7 +99,7 @@ export async function seedDemoDataIfNeeded(): Promise<{ seeded: boolean; message
           'Ground-floor cafeteria pickup table near Reception. Direct handover preferred; keep cold drinks in insulated cooler until employee pickup.',
         allowsUnattendedPerishables: false,
         isActive: true,
-        isDemo: true,
+        isDemo: false,
       },
       {
         code: 'kacyiru',
@@ -110,7 +110,7 @@ export async function seedDemoDataIfNeeded(): Promise<{ seeded: boolean; message
           'Level 2 approved cafeteria staging shelf monitored by Floor Coordinator. Do not place meals inside microwaves or employee lockers.',
         allowsUnattendedPerishables: false,
         isActive: true,
-        isDemo: true,
+        isDemo: false,
       },
     ])
     .returning();
@@ -128,7 +128,7 @@ export async function seedDemoDataIfNeeded(): Promise<{ seeded: boolean; message
       orderCutoffMinutes: 90,
       sortOrder: 1,
       isActive: true,
-      isDemo: true,
+      isDemo: false,
     })
     .returning();
 
@@ -149,7 +149,7 @@ export async function seedDemoDataIfNeeded(): Promise<{ seeded: boolean; message
       packagingCostPerItem: 300,
       deliveryFeeBase: 1500,
       isActive: true,
-      isDemo: true,
+      isDemo: false,
     })
     .returning();
 
@@ -162,34 +162,63 @@ export async function seedDemoDataIfNeeded(): Promise<{ seeded: boolean; message
     isPrimary: true,
   });
 
-  // 5. Exactly 1 mock Product + 1 Availability row (owner-only visibility)
+  // 5. Mock Menu of 2 items (food + drink, owner-only visibility)
   const [pChicken] = await db
     .insert(products)
     .values({
       restaurantId: spice.id,
-      name: 'Grilled Chicken Pilau Box',
-      description: 'Spiced chicken quarter, fragrant pilau rice, sautéed greens, and fresh kachumbari.',
+      name: 'Pilau, Chicken Wing, Chips & Meat Soup',
+      description: 'Spiced pilau rice, crispy chicken wing, golden chips, and hot savory meat soup.',
       category: 'meal',
-      imageUrl: '/src/assets/images/meal_grilled_chicken_1797802645001.jpg',
-      priceRwf: 4500,
-      costRwf: 3000,
+      imageUrl: '/src/assets/images/pilau_wings_chips_soup_1797841176490.jpg',
+      priceRwf: 6000,
+      costRwf: 4200,
       packagingCostRwf: 300,
       maxDailyQty: 40,
       prepMinutes: 35,
       isDailySpecial: true,
       requiresRefrigeration: false,
       isActive: true,
-      isDemo: true,
+      isDemo: false,
     })
     .returning();
 
-  await db.insert(productAvailability).values({
-    productId: pChicken.id,
-    availableDate: today,
-    remainingQty: pChicken.maxDailyQty,
-    isAvailable: true,
-    unavailableReason: '',
-  });
+  const [pMangoJuice] = await db
+    .insert(products)
+    .values({
+      restaurantId: spice.id,
+      name: 'Mango Juice (Inyange)',
+      description: 'Chilled Inyange mango fruit juice served fresh.',
+      category: 'drink',
+      imageUrl: '/src/assets/images/mango_juice_inyange_1797841177572.jpg',
+      priceRwf: 1000,
+      costRwf: 700,
+      packagingCostRwf: 100,
+      maxDailyQty: 50,
+      prepMinutes: 5,
+      isDailySpecial: false,
+      requiresRefrigeration: true,
+      isActive: true,
+      isDemo: false,
+    })
+    .returning();
+
+  await db.insert(productAvailability).values([
+    {
+      productId: pChicken.id,
+      availableDate: today,
+      remainingQty: pChicken.maxDailyQty,
+      isAvailable: true,
+      unavailableReason: '',
+    },
+    {
+      productId: pMangoJuice.id,
+      availableDate: today,
+      remainingQty: pMangoJuice.maxDailyQty,
+      isAvailable: true,
+      unavailableReason: '',
+    },
+  ]);
 
   // 6. Exactly 1 mock Employee (owner-only visibility)
   const [emp] = await db

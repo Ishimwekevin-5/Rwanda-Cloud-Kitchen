@@ -15,11 +15,17 @@ interface PortalHeaderProps {
 export function PortalHeader({ activeView, onChangeView, user, onSignIn, onSignOut }: PortalHeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  const canSeeStaffPortals = Boolean(user?.canAccessStaffPortals);
+
   const navItems: { id: ActivePortalView; label: string }[] = [
     { id: 'order', label: 'Order Food' },
     { id: 'track', label: 'Track Order' },
-    { id: 'restaurant', label: 'Kitchen Portal' },
-    { id: 'ops', label: 'Operations' },
+    ...(canSeeStaffPortals
+      ? [
+          { id: 'restaurant' as const, label: 'Kitchen Portal' },
+          { id: 'ops' as const, label: 'Operations' },
+        ]
+      : []),
   ];
 
   const handleSelect = (id: ActivePortalView) => {

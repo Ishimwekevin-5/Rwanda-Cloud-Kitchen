@@ -51,7 +51,7 @@ export function RestaurantPortal({ user, onSignIn }: { user: AppUser | null; onS
   };
 
   useEffect(() => {
-    if (user) {
+    if (user?.canAccessStaffPortals) {
       void loadBatches();
     }
   }, [user]);
@@ -94,6 +94,19 @@ export function RestaurantPortal({ user, onSignIn }: { user: AppUser | null; onS
           >
             Sign In with Google
           </button>
+        </div>
+      </main>
+    );
+  }
+
+  if (!user.canAccessStaffPortals) {
+    return (
+      <main className="max-w-xl mx-auto px-4 py-16 text-center">
+        <div className="bg-white border border-[#FCA5A5] rounded-2xl p-8 space-y-3">
+          <h1 className="text-xl font-bold text-[#141715]">Access Denied</h1>
+          <p className="text-sm text-[#4B544F]">
+            Only the owner account and authorized supervisors can access the Kitchen Portal.
+          </p>
         </div>
       </main>
     );

@@ -52,11 +52,27 @@ export default function App() {
     setActiveView('order');
   };
 
+  const canSeeStaffPortals = Boolean(user?.canAccessStaffPortals);
+
+  useEffect(() => {
+    if (!canSeeStaffPortals && (activeView === 'restaurant' || activeView === 'ops')) {
+      setActiveView('order');
+    }
+  }, [canSeeStaffPortals, activeView]);
+
+  const handleChangeView = (view: ActivePortalView) => {
+    if ((view === 'restaurant' || view === 'ops') && !canSeeStaffPortals) {
+      setActiveView('order');
+      return;
+    }
+    setActiveView(view);
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F7F5] text-[#141715]">
       <PortalHeader
         activeView={activeView}
-        onChangeView={setActiveView}
+        onChangeView={handleChangeView}
         user={user}
         onSignIn={() => void handleSignIn()}
         onSignOut={() => void handleSignOut()}
@@ -71,17 +87,17 @@ export default function App() {
       )}
 
       <div className="flex-1">
-        {(activeView === 'order' || activeView === 'track') && (
+        {(activeView === 'order' || activeView === 'track' || !canSeeStaffPortals) && (
           <EmployeePortal
-            mode={activeView}
+            mode={activeView === 'track' ? 'track' : 'order'}
             user={user}
-            onSwitchMode={(m) => setActiveView(m)}
+            onSwitchMode={(m) => handleChangeView(m)}
           />
         )}
-        {activeView === 'restaurant' && (
+        {canSeeStaffPortals && activeView === 'restaurant' && (
           <RestaurantPortal user={user} onSignIn={() => void handleSignIn()} />
         )}
-        {activeView === 'ops' && (
+        {canSeeStaffPortals && activeView === 'ops' && (
           <AdminShell
             user={user}
             onSignIn={() => void handleSignIn()}

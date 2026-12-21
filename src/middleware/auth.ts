@@ -12,6 +12,7 @@ export interface AppUserContext {
   email: string;
   fullName: string;
   isOwner: boolean;
+  canAccessStaffPortals: boolean;
   roles: UserRole[];
   assignedLocationIds: string[];
   assignedRestaurantIds: string[];
@@ -27,28 +28,63 @@ async function resolveAppUser(decoded: DecodedIdToken): Promise<AppUserContext> 
   const uid = decoded.uid;
   const email = normalizeEmail(decoded.email);
   const fullName = decoded.name || (email ? email.split('@')[0] : 'RCK User');
-  const isOwner = Boolean(decoded.email_verified) && isOwnerEmail(email);
+  const emailVerified = Boolean(decoded.email_verified);
+  const isOwner = emailVerified && isOwnerEmail(email);
 
-  const upserted = await db
-    .insert(users)
-    .values({
-      uid,
-      email,
-      fullName,
-      isActive: true,
-      updatedAt: new Date(),
-    })
-    .onConflictDoUpdate({
-      target: users.uid,
-      set: {
+  let dbUser = (await db.select().from(users).where(eq(users.uid, uid)))[0];
+
+  if (dbUser) {
+    const [updated] = await db
+      .update(users)
+      .set({
         email,
         fullName,
         updatedAt: new Date(),
-      },
-    })
-    .returning();
+      })
+      .where(eq(users.id, dbUser.id))
+      .returning();
+    dbUser = updated;
+  } else {
+    const existingByEmail = email
+      ? (await db.select().from(users).where(eq(users.email, email)))[0]
+      : undefined;
 
-  const dbUser = upserted[0];
+    if (existingByEmail && existingByEmail.uid.startsWith('pending:') && emailVerified) {
+      const [claimed] = await db
+        .update(users)
+        .set({
+          uid,
+          fullName,
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, existingByEmail.id))
+        .returning();
+      dbUser = claimed;
+    } else if (existingByEmail) {
+      throw new Error('EMAIL_UID_CONFLICT');
+    } else {
+      const [inserted] = await db
+        .insert(users)
+        .values({
+          uid,
+          email,
+          fullName,
+          isActive: true,
+          updatedAt: new Date(),
+        })
+        .onConflictDoUpdate({
+          target: users.uid,
+          set: {
+            email,
+            fullName,
+            updatedAt: new Date(),
+          },
+        })
+        .returning();
+      dbUser = inserted;
+    }
+  }
+
   if (!dbUser.isActive && !isOwner) {
     throw new Error('ACCOUNT_DEACTIVATED');
   }
@@ -67,6 +103,10 @@ async function resolveAppUser(decoded: DecodedIdToken): Promise<AppUserContext> 
     if (row.role === 'super_admin' && !isOwner) {
       continue;
     }
+    // Strictly only honor 'supervisor' role when the user's email is verified and granted by the owner account.
+    if (row.role === 'supervisor' && (!emailVerified || !isOwnerEmail(row.assignedByEmail))) {
+      continue;
+    }
     rolesSet.add(row.role as UserRole);
     for (const id of row.assignedLocationIds ?? []) locIds.add(id);
     for (const id of row.assignedRestaurantIds ?? []) restIds.add(id);
@@ -80,6 +120,8 @@ async function resolveAppUser(decoded: DecodedIdToken): Promise<AppUserContext> 
     rolesSet.add('employee');
   }
 
+  const canAccessStaffPortals = isOwner || rolesSet.has('supervisor');
+
   let primaryRole: UserRole = 'employee';
   if (rolesSet.has('super_admin')) primaryRole = 'super_admin';
   else if (rolesSet.has('supervisor')) primaryRole = 'supervisor';
@@ -92,6 +134,7 @@ async function resolveAppUser(decoded: DecodedIdToken): Promise<AppUserContext> 
     email,
     fullName: dbUser.fullName || fullName,
     isOwner,
+    canAccessStaffPortals,
     roles: Array.from(rolesSet),
     assignedLocationIds: Array.from(locIds),
     assignedRestaurantIds: Array.from(restIds),
@@ -124,6 +167,10 @@ export const requireAuth = async (
   } catch (error) {
     if (error instanceof Error && error.message === 'ACCOUNT_DEACTIVATED') {
       res.status(403).json({ error: 'This account has been deactivated. Contact the owner.' });
+      return;
+    }
+    if (error instanceof Error && error.message === 'EMAIL_UID_CONFLICT') {
+      res.status(403).json({ error: 'This email is already linked to a different account.' });
       return;
     }
     console.error('Auth verification failed:', error);
@@ -178,12 +225,10 @@ export const requireOpsAccess = (req: AuthRequest, res: Response, next: NextFunc
     res.status(401).json({ error: 'Authentication required.' });
     return;
   }
-  const allowed =
-    req.appUser.isOwner ||
-    req.appUser.roles.includes('super_admin') ||
-    req.appUser.roles.includes('supervisor');
-  if (!allowed) {
-    res.status(403).json({ error: 'Access denied. Supervisor or Super Admin access required.' });
+  if (!req.appUser.canAccessStaffPortals) {
+    res.status(403).json({
+      error: 'Access denied. Only the owner account and supervisors granted by the owner can access Operations.',
+    });
     return;
   }
   next();
@@ -199,10 +244,7 @@ export const requireDeliveryOrOpsAccess = (
     return;
   }
   const allowed =
-    req.appUser.isOwner ||
-    req.appUser.roles.includes('super_admin') ||
-    req.appUser.roles.includes('supervisor') ||
-    req.appUser.roles.includes('delivery_staff');
+    req.appUser.canAccessStaffPortals || req.appUser.roles.includes('delivery_staff');
   if (!allowed) {
     res.status(403).json({ error: 'Access denied. Delivery or operations access required.' });
     return;
@@ -219,13 +261,10 @@ export const requireRestaurantOrOpsAccess = (
     res.status(401).json({ error: 'Authentication required.' });
     return;
   }
-  const allowed =
-    req.appUser.isOwner ||
-    req.appUser.roles.includes('super_admin') ||
-    req.appUser.roles.includes('supervisor') ||
-    req.appUser.roles.includes('restaurant_partner');
-  if (!allowed) {
-    res.status(403).json({ error: 'Access denied. Restaurant partner or supervisor access required.' });
+  if (!req.appUser.canAccessStaffPortals) {
+    res.status(403).json({
+      error: 'Access denied. Only the owner account and supervisors granted by the owner can access Kitchen Portal.',
+    });
     return;
   }
   next();

@@ -64,8 +64,7 @@ export function AdminShell({ user, onSignIn, onBackToEmployee }: AdminShellProps
     );
   }
 
-  const hasOpsAccess =
-    user.isOwner || user.roles.includes('super_admin') || user.roles.includes('supervisor');
+  const hasOpsAccess = Boolean(user.canAccessStaffPortals);
 
   if (!hasOpsAccess) {
     return (
